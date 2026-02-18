@@ -1,3 +1,6 @@
+#ifndef LAB20_H
+#define LAB20_H
+
 #include<iostream>
 #include<string>
 #include<ctime>
@@ -40,6 +43,22 @@ class Unit{
 		void equip(Equipment *);  
 };
 
+/* ===================== Equipment ===================== */
+Equipment::Equipment(int h,int a,int d){
+	hpmax = h;
+	atk = a;
+	def = d;
+}
+
+vector<int> Equipment::getStat(){
+	vector<int> stat;
+	stat.push_back(hpmax);
+	stat.push_back(atk);
+	stat.push_back(def);
+	return stat;
+}
+
+/* ======================= Unit ======================== */
 Unit::Unit(string t,string n){ 
 	type = t;
 	name = n;
@@ -47,13 +66,14 @@ Unit::Unit(string t,string n){
 		hpmax = rand()%20+120;
 		atk = rand()%5+14;
 		def = rand()%3+9;
-	}else if(t == "Monster"){
+	}else if(type == "Monster"){
 		hpmax = rand()%20+250;
 		atk = rand()%5+25;
 		def = rand()%3+5;
 	}
 	hp = hpmax;	
 	guard_on = false;
+	dodge_on = false;
 	equipment = NULL;
 }
 
@@ -74,22 +94,38 @@ void Unit::showStatus(){
 
 void Unit::newTurn(){
 	guard_on = false; 
+	dodge_on = false;
 }
 
 int Unit::beAttacked(int oppatk){
-	int dmg;
+	int dmg = 0;
+
+	// คำนวณดาเมจปกติ (อิง def และ guard)
 	if(oppatk > def){
-		dmg = oppatk-def;	
+		dmg = oppatk - def;	
 		if(guard_on) dmg = dmg/3;
-	}	
+	}
+
+	// กลไกหลบหลีก: สำเร็จ 1/2 => ดาเมจ 0, ไม่สำเร็จ => ดาเมจ x2
+	if(dodge_on){
+		if(rand()%2 == 0){
+			dmg = 0;
+		}else{
+			dmg = dmg * 2;
+		}
+	}
+
 	hp -= dmg;
-	if(hp <= 0){hp = 0;}
-	
+	if(hp <= 0) hp = 0;
 	return dmg;	
 }
 
 int Unit::attack(Unit &opp){
 	return opp.beAttacked(atk);
+}
+
+int Unit::ultimateAttack(Unit &opp){
+	return opp.beAttacked(atk * 2);
 }
 
 int Unit::heal(){
@@ -101,13 +137,41 @@ int Unit::heal(){
 
 void Unit::guard(){
 	guard_on = true;
-}	
-
-bool Unit::isDead(){
-	if(hp <= 0) return true;
-	else return false;
 }
 
+void Unit::dodge(){
+	dodge_on = true;
+}
+
+bool Unit::isDead(){
+	return (hp <= 0);
+}
+
+void Unit::equip(Equipment *eq){
+	// ถ้ามีอุปกรณ์เดิม ให้ลบผลสเตตัสเดิมออกก่อน
+	if(equipment != NULL){
+		vector<int> oldS = equipment->getStat();
+		hpmax -= oldS[0];
+		atk   -= oldS[1];
+		def   -= oldS[2];
+	}
+
+	// ใส่อุปกรณ์ใหม่
+	equipment = eq;
+
+	// เพิ่มสเตตัสจากอุปกรณ์ใหม่ (ถ้าไม่ใช่ NULL)
+	if(equipment != NULL){
+		vector<int> newS = equipment->getStat();
+		hpmax += newS[0];
+		atk   += newS[1];
+		def   += newS[2];
+	}
+
+	// ถ้า hpmax ลดลงแล้ว hp เกิน hpmax ให้ปรับ hp ลง
+	if(hp > hpmax) hp = hpmax;
+}
+
+/* =================== Scene / UI ====================== */
 void drawScene(char p_action,int p,char m_action,int m){
 	cout << "                                                       \n";
 	if(p_action == 'A'){
@@ -150,7 +214,6 @@ void drawScene(char p_action,int p,char m_action,int m){
 	cout << "                                                       \n";
 };
 
-
 void playerWin(){	
 	cout << "*******************************************************\n";
 	for(int i = 0; i < 3; i++) cout << "*                                                     *\n";
@@ -158,7 +221,6 @@ void playerWin(){
 	for(int i = 0; i < 3; i++) cout << "*                                                     *\n";
 	cout << "*******************************************************\n";
 };
-
 
 void playerLose(){
 	cout << "*******************************************************\n";
@@ -168,3 +230,4 @@ void playerLose(){
 	cout << "*******************************************************\n";
 };
 
+#endif
